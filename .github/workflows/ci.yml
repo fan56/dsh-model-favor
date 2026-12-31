@@ -1,0 +1,111 @@
+# CI: typecheck, tests and a real-host boot smoke on every push to main and
+# every pull request. The dsh CLI closure is pinned to SUPPORTED below; it
+# never floats across npm dist-tags.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Build, Test & Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          # dsh plugin forwards profile installs to pnpm; the locked lockfile
+          # is package-lock.json (npm) and is installed below with npm ci.
+          version: 10
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies (frozen lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Check
+        run: npm run check
+
+      - name: Test
+        run: npm test
+
+      - name: Install pinned dsh CLI (0.4.0-rc.1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # SUPPORTED is an explicit constant, never derived from package.json
+          # and never floated across dist-tags. Bump it only in the same PR
+          # that adapts src/ to the new host closure.
+          SUPPORTED='0.4.0-rc.1'
+          DSH_DIR="${RUNNER_TEMP:-/tmp}/dsh-cli-install"
+          node - "$SUPPORTED" "$DSH_DIR" <<'NODE'
+          const { execFileSync } = require('node:child_process')
+          const { mkdirSync, writeFileSync } = require('node:fs')
+          const [ver, dir] = process.argv.slice(2)
+          const deps = JSON.parse(execFileSync('npm', ['view', `@deepseek-ai/dsh@${ver}`, 'dependencies', '--json'], { encoding: 'utf8' }))
+          const overrides = {}
+          // Wave-line companions (dsh / dsh-*) ride the selected host version;
+          // independently versioned scoped packages (cordis, loader, ...)
+          // keep the base of their declared range.
+          for (const [name, range] of Object.entries(deps ?? {})) {
+            if (!name.startsWith('@deepseek-ai/')) continue
+            if (name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-')) {
+              overrides[name] = ver
+            } else if (/^[~^]/.test(range)) {
+              overrides[name] = range.replace(/^[~^]/, '')
+            }
+          }
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(`${dir}/package.json`, JSON.stringify({
+            name: 'dsh-ci-install',
+            private: true,
+            dependencies: { '@deepseek-ai/dsh': ver },
+            overrides,
+          }, null, 2))
+          NODE
+          echo "dsh closure: ${SUPPORTED} (pinned)"
+          (cd "$DSH_DIR" && npm install --no-audit --no-fund)
+          echo "${DSH_DIR}/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "DSH_CLOSURE_DIR=${DSH_DIR}/node_modules/@deepseek-ai" >> "$GITHUB_ENV"
+
+      - name: Assert pinned host version
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const expected = '0.4.0-rc.1'
+          const base = process.env.DSH_CLOSURE_DIR
+          if (!base) {
+            console.error('DSH_CLOSURE_DIR is missing')
+            process.exit(1)
+          }
+          const pkgPath = path.join(base, 'dsh', 'package.json')
+          const version = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version : '<missing>'
+          console.log(`DSH_HOST_VERSION=${version}`)
+          if (version !== expected) {
+            console.error(`assertion failed: expected ${expected}, got ${version}`)
+            process.exit(1)
+          }
+          console.log('HOST_VERSION_ASSERT: PASS')
+          NODE
+
+      - name: Boot smoke (real dsh host, isolated profile)
+        run: npm run smoke

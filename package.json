@@ -1,16 +1,17 @@
 {
   "name": "@aiwayds/dsh-model-favor",
   "version": "0.1.0",
-  "description": "Two-pane model picker with prominent Think Level control and persistent favorite models for DeepSeek Harness Web/Desktop.",
+  "description": "Two-pane model picker with prominent Think Level and persistent favorites for dsh.",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "icon": "./icon.svg",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "keywords": [
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
+    "model-picker",
     "model-selection",
     "favorites",
     "think-level"
@@ -22,19 +23,25 @@
     },
     "./client": "./lib/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib",
     "cordis.patch.yml",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "locale/*.json",
+    "detail"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.client.json && node scripts/build-client.mjs",
     "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json",
     "test": "npm run build && node --test test/*.test.mjs",
-    "verify:web": "node scripts/verify-web.mjs"
+    "verify:web": "node scripts/verify-web.mjs",
+    "smoke": "node scripts/smoke-boot.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.2.0 <5.0.0"
@@ -61,5 +68,21 @@
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
+  },
+  "author": "fan56",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fan56/dsh-model-favor.git"
+  },
+  "homepage": "https://github.com/fan56/dsh-model-favor#readme",
+  "bugs": {
+    "url": "https://github.com/fan56/dsh-model-favor/issues"
+  },
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }
