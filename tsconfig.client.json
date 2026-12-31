@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "lib": ["ES2023", "DOM"],
+    "rootDir": "src",
+    "outDir": "build/client-cjs",
+    "strict": false,
+    "declaration": false,
+    "sourceMap": false,
+    "types": [],
+    "skipLibCheck": true
+  },
+  "include": ["src/core.ts", "src/client-src/**/*.ts"]
+}
