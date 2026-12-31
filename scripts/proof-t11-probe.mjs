@@ -342,10 +342,25 @@ async function main() {
     })
 
     const dismissWelcome = async () => {
-      const button = page.getByRole('button', { name: '继续', exact: true })
-      if (await button.count() > 0) {
-        await button.first().click().catch(() => {})
-        await sleep(400)
+      // The fresh-profile preview notice appears after the composer mounts,
+      // so poll briefly for its 「继续」 button instead of checking once.
+      const started = Date.now()
+      const deadline = started + 8000
+      let clicked = false
+      while (Date.now() < deadline) {
+        const button = page.getByRole('button', { name: '继续', exact: true })
+        const count = await button.count().catch(() => 0)
+        if (count > 0 && await button.first().isVisible().catch(() => false)) {
+          const ok = await button.first().click({ timeout: 3000 }).then(() => true).catch(() => false)
+          if (ok) { clicked = true; break }
+        }
+        const maskCount = await page.locator('[role="presentation"]:visible').count().catch(() => 0)
+        if (maskCount === 0 && Date.now() - started > 4000) break
+        await sleep(250)
+      }
+      if (clicked) {
+        await sleep(600)
+        await waitFor(async () => (await page.locator('[role="presentation"]:visible').count()) === 0, 5000, 150, 'welcome mask gone').catch(() => {})
       }
     }
 
