@@ -583,12 +583,14 @@ function PickerPanel(props: any) {
 
   const leftId = useMemo(() => {
     if (activeLeftId === FAVORITES_TAB_ID) return FAVORITES_TAB_ID
+    const searchEmpty = query.trim() !== '' && filteredGroups.length === 0
     if (activeLeftId !== null && filteredGroups.some((g: any) => g.id === activeLeftId)) return activeLeftId
+    if (searchEmpty) return '__model_favor_no_search_match__'
     if (activeLeftId !== null) return filteredGroups.length > 0 ? filteredGroups[0].id : FAVORITES_TAB_ID
     const auto = resolveInitialProviderId(groups, current?.provider)
     if (filteredGroups.some((g: any) => g.id === auto)) return auto
     return filteredGroups.length > 0 ? filteredGroups[0].id : FAVORITES_TAB_ID
-  }, [activeLeftId, filteredGroups, groups, current])
+  }, [activeLeftId, filteredGroups, groups, current, query])
 
   const activeGroup = leftId === FAVORITES_TAB_ID
     ? undefined

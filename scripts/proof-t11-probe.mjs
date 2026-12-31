@@ -602,6 +602,8 @@ async function main() {
         await search.fill('zzz-no-match-98765')
         await sleep(200)
         const noMatchRows = await countOf('[data-mf-model]')
+        const noMatchEmptyText = await page.locator('.mf-empty').first().innerText().catch(() => null)
+        console.log(`REVERSE R3 noMatchEmptyText=${JSON.stringify(noMatchEmptyText)}`)
         await search.fill('zzz-no-match-360-long-string')
         await page.setViewportSize({ width: 360, height: 640 })
         await sleep(350)
@@ -619,6 +621,7 @@ async function main() {
             popover: pick(pop),
             thinkBar: pick(think),
             rows: document.querySelectorAll('[data-mf-model]').length,
+            emptyText: (document.querySelector('.mf-empty') || {}).textContent || null,
           }
         })
         console.log(`REVERSE R3 noMatchRows=${noMatchRows} narrow=${JSON.stringify(measured)}`)
