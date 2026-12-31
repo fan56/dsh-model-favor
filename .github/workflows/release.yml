@@ -1,0 +1,201 @@
+# Release: publish to npm with provenance and create the GitHub Release when a
+# v* tag is pushed. The tag is the single source of truth for the published
+# version (`npm version --allow-same-version` stamps package.json).
+#
+# Requires the repository secret NPM_TOKEN (npm token allowed to publish
+# @aiwayds/dsh-model-favor). Only fan56/dsh-model-favor publishes; forks skip.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Gate, Smoke & Publish
+    if: github.repository == 'fan56/dsh-model-favor'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm provenance (OIDC)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies (frozen lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Check
+        run: npm run check
+
+      - name: Test
+        run: npm test
+
+      - name: Install pinned dsh CLI (0.4.0-rc.1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SUPPORTED='0.4.0-rc.1'
+          DSH_DIR="${RUNNER_TEMP:-/tmp}/dsh-cli-install"
+          node - "$SUPPORTED" "$DSH_DIR" <<'NODE'
+          const { execFileSync } = require('node:child_process')
+          const { mkdirSync, writeFileSync } = require('node:fs')
+          const [ver, dir] = process.argv.slice(2)
+          const deps = JSON.parse(execFileSync('npm', ['view', `@deepseek-ai/dsh@${ver}`, 'dependencies', '--json'], { encoding: 'utf8' }))
+          const overrides = {}
+          for (const [name, range] of Object.entries(deps ?? {})) {
+            if (!name.startsWith('@deepseek-ai/')) continue
+            if (name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-')) {
+              overrides[name] = ver
+            } else if (/^[~^]/.test(range)) {
+              overrides[name] = range.replace(/^[~^]/, '')
+            }
+          }
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(`${dir}/package.json`, JSON.stringify({
+            name: 'dsh-ci-install',
+            private: true,
+            dependencies: { '@deepseek-ai/dsh': ver },
+            overrides,
+          }, null, 2))
+          NODE
+          echo "dsh closure: ${SUPPORTED} (pinned)"
+          (cd "$DSH_DIR" && npm install --no-audit --no-fund)
+          echo "${DSH_DIR}/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "DSH_CLOSURE_DIR=${DSH_DIR}/node_modules/@deepseek-ai" >> "$GITHUB_ENV"
+
+      - name: Assert pinned host version
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const expected = '0.4.0-rc.1'
+          const base = process.env.DSH_CLOSURE_DIR
+          if (!base) {
+            console.error('DSH_CLOSURE_DIR is missing')
+            process.exit(1)
+          }
+          const pkgPath = path.join(base, 'dsh', 'package.json')
+          const version = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version : '<missing>'
+          console.log(`DSH_HOST_VERSION=${version}`)
+          if (version !== expected) {
+            console.error(`assertion failed: expected ${expected}, got ${version}`)
+            process.exit(1)
+          }
+          console.log('HOST_VERSION_ASSERT: PASS')
+          NODE
+
+      - name: Boot smoke (real dsh host, isolated profile)
+        run: npm run smoke
+
+      - name: Stamp package.json to the tag version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          npm version "${TAG_VERSION}" --no-git-tag-version --allow-same-version
+          npm run build
+          echo "publishing @aiwayds/dsh-model-favor@${TAG_VERSION} (tag ${GITHUB_REF_NAME})"
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          case "$TAG_VERSION" in
+            *-alpha.*) NPM_TAG="alpha" ;;
+            *-*) NPM_TAG="next" ;;
+            *) NPM_TAG="latest" ;;
+          esac
+          echo "npm dist-tag: ${NPM_TAG}"
+          if npm view "@aiwayds/dsh-model-favor@${TAG_VERSION}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "::warning::@aiwayds/dsh-model-favor@${TAG_VERSION} is already on npm — skipping publish"
+            exit 0
+          fi
+          set +e
+          PUB_OUT="$(npm publish --access public --provenance --tag "$NPM_TAG" --registry=https://registry.npmjs.org 2>&1)"
+          PUB_RC=$?
+          set -e
+          printf '%s\n' "$PUB_OUT"
+          if [ "$PUB_RC" -ne 0 ] && printf '%s' "$PUB_OUT" | grep -qiE "cannot publish over the previously published versions|E404|E403"; then
+            echo "::warning::publish errored but may have landed (npm's known lost-response mode) — the verify step decides"
+            exit 0
+          fi
+          exit "$PUB_RC"
+
+      - name: Verify the publish actually landed
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          for attempt in $(seq 1 30); do
+            if npm view "@aiwayds/dsh-model-favor@${TAG_VERSION}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+              echo "verified: @aiwayds/dsh-model-favor@${TAG_VERSION} is visible on the registry (attempt ${attempt})"
+              exit 0
+            fi
+            echo "attempt ${attempt}/30: not visible yet; waiting 10s"
+            sleep 10
+          done
+          echo "::error::publish reported success but npm view never saw @aiwayds/dsh-model-favor@${TAG_VERSION} after ~5 min — inspect the registry manually before trusting this release"
+          exit 1
+
+  release:
+    name: Create GitHub Release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the GitHub Release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read tag message
+        id: tag_message
+        run: |
+          {
+            echo 'BODY<<EOF_TAG_MESSAGE'
+            git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "${GITHUB_REF_NAME}"
+            echo 'EOF_TAG_MESSAGE'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check if GitHub Release already exists
+        id: check_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Release $TAG already exists — skipping (preserving existing body)"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub Release
+        if: steps.check_release.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          BODY: ${{ steps.tag_message.outputs.BODY }}
+        run: |
+          if [[ "$TAG" == *-* ]]; then
+            gh release create "$TAG" --title "$TAG" --notes "$BODY" --prerelease
+          else
+            gh release create "$TAG" --title "$TAG" --notes "$BODY"
+          fi
