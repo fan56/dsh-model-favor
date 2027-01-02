@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   FAVORITES_STORAGE_KEY,
   MODEL_EFFORTS_STORAGE_KEY,
+  MODEL_USAGE_STORAGE_KEY,
   FAVORITES_TAB_ID,
   SHADOW_PRIORITY,
   normalizeFavorites,
@@ -25,6 +26,15 @@ import {
   installModelCommandOverride,
   modelKey,
   sameModel,
+  loadModelUsage,
+  recordModelUsage,
+  usageFor,
+  sortFavoritesByUsage,
+  resolveEffectiveEffortForModel,
+  computePopoverPosition,
+  selectionEffortFor,
+  selectionForModel,
+  providerDotColor,
 } from '../lib/core.js'
 
 function memStorage(initial = {}) {
@@ -295,4 +305,119 @@ test('installModelCommandOverride tolerates missing/invalid hosts', () => {
   assert.equal(typeof installModelCommandOverride(null, () => {}), 'function')
   assert.equal(typeof installModelCommandOverride({}, () => {}), 'function')
   installModelCommandOverride({ register() {} }, () => {})()
+})
+
+test('MODEL_USAGE_STORAGE_KEY is the public usage key', () => {
+  assert.equal(MODEL_USAGE_STORAGE_KEY, 'dsh.model-favor:usage:v1')
+})
+
+test('loadModelUsage filters dirty payloads and keeps valid entries', () => {
+  assert.deepEqual(loadModelUsage(null), {})
+  assert.deepEqual(loadModelUsage({ getItem: () => '{bad-json' }), {})
+  assert.deepEqual(loadModelUsage({ getItem: () => '[]' }), {})
+  const storage = memStorage({
+    [MODEL_USAGE_STORAGE_KEY]: JSON.stringify({
+      '["p","m1"]': { count: 3, lastUsedAt: 100 },
+      '["p","bad-count"]': { count: -1, lastUsedAt: 100 },
+      '["p","float-count"]': { count: 1.5, lastUsedAt: 100 },
+      '["p","bad-time"]': { count: 2, lastUsedAt: 'x' },
+      '["p","null"]': null,
+      '["p","array"]': [],
+    }),
+  })
+  assert.deepEqual(loadModelUsage(storage), { '["p","m1"]': { count: 3, lastUsedAt: 100 } })
+})
+
+test('recordModelUsage increments count, updates lastUsedAt and persists', () => {
+  const storage = memStorage()
+  recordModelUsage(storage, { provider: 'p', model: 'm1' }, 1000)
+  recordModelUsage(storage, { provider: 'p', model: 'm1' }, 2000)
+  const loaded = loadModelUsage(storage)
+  assert.deepEqual(loaded['["p","m1"]'], { count: 2, lastUsedAt: 2000 })
+  assert.deepEqual(usageFor(loaded, { provider: 'p', model: 'm1' }), { count: 2, lastUsedAt: 2000 })
+  assert.deepEqual(usageFor(loaded, { provider: 'p', model: 'missing' }), { count: 0, lastUsedAt: 0 })
+})
+
+test('sortFavoritesByUsage orders by count desc, then lastUsedAt desc, then original order', () => {
+  const mk = (provider, model) => ({ ref: { provider, model }, provider: { id: provider, name: provider, models: [] }, model: { id: model, name: model } })
+  const items = [mk('p', 'a'), mk('p', 'b'), mk('p', 'c'), mk('p', 'd')]
+  const usageMap = {
+    '["p","a"]': { count: 5, lastUsedAt: 100 },
+    '["p","b"]': { count: 9, lastUsedAt: 50 },
+    '["p","c"]': { count: 5, lastUsedAt: 200 },
+    '["p","d"]': { count: 1, lastUsedAt: 999 },
+  }
+  assert.deepEqual(sortFavoritesByUsage(items, usageMap).map(i => i.ref.model), ['b', 'c', 'a', 'd'])
+  // stable for ties with zero usage: original order preserved
+  const zero = [mk('p', 'x'), mk('p', 'y'), mk('p', 'z')]
+  assert.deepEqual(sortFavoritesByUsage(zero, {}).map(i => i.ref.model), ['x', 'y', 'z'])
+})
+
+test('resolveEffectiveEffortForModel handles remembered values, provider default and missing reasoning', () => {
+  const m = model('m1', 'Model One', {
+    reasoning: {
+      defaultEffort: 'high',
+      efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }, { id: 'max', name: 'Max' }],
+    },
+  })
+  const ref = { provider: 'p', model: 'm1' }
+  assert.equal(resolveEffectiveEffortForModel(m, {}, ref, 'Default').effortId, 'high')
+  assert.equal(resolveEffectiveEffortForModel(m, {}, ref, 'Default').label, 'High')
+  assert.equal(resolveEffectiveEffortForModel(m, { '["p","m1"]': 'max' }, ref, 'Default').effortId, 'max')
+  const explicitDefault = resolveEffectiveEffortForModel(m, { '["p","m1"]': null }, ref, 'Default')
+  assert.equal(explicitDefault.effortId, undefined)
+  assert.equal(explicitDefault.label, 'Default')
+  const stale = resolveEffectiveEffortForModel(m, { '["p","m1"]': 'bogus' }, ref, 'Default')
+  assert.equal(stale.effortId, 'high')
+  const noReasoning = resolveEffectiveEffortForModel(model('m2'), {}, { provider: 'p', model: 'm2' }, 'Default')
+  assert.equal(noReasoning.hasReasoning, false)
+  assert.equal(noReasoning.effortId, undefined)
+})
+
+test('selectionEffortFor and selectionForModel build host-compatible selections', () => {
+  const m = model('m1', 'Model One', {
+    reasoning: {
+      defaultEffort: 'high',
+      efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
+    },
+  })
+  assert.equal(selectionEffortFor(m, 'p', {}), 'high')
+  assert.equal(selectionEffortFor(m, 'p', { '["p","m1"]': 'low' }), 'low')
+  assert.equal(selectionEffortFor(m, 'p', { '["p","m1"]': null }), undefined)
+  assert.deepEqual(selectionForModel(m, 'p', {}), { provider: 'p', model: 'm1', reasoningEffort: 'high' })
+  assert.deepEqual(selectionForModel(m, 'p', { '["p","m1"]': null }), { provider: 'p', model: 'm1' })
+  assert.deepEqual(selectionForModel(m, 'p', {}, 'low'), { provider: 'p', model: 'm1', reasoningEffort: 'low' })
+  assert.deepEqual(selectionForModel(model('plain', 'Plain'), 'q', {}), { provider: 'q', model: 'plain' })
+})
+
+test('computePopoverPosition anchors above the trigger with fixed bottom and clamped left', () => {
+  const trigger = { top: 700, bottom: 728, left: 800, right: 1000, width: 200, height: 28 }
+  const viewport = { width: 1440, height: 900 }
+  const above = computePopoverPosition(trigger, viewport, { desiredWidth: 560, desiredHeight: 500 })
+  assert.equal(above.placement, 'above')
+  assert.equal(above.bottom, 900 - 700 + 8)
+  assert.equal(above.left, 800)
+  assert.equal(above.width, 560)
+  assert.equal(above.maxHeight, 500)
+  // right edge clamp: trigger near right edge must not overflow viewport
+  const rightEdge = computePopoverPosition({ ...trigger, left: 1300, right: 1400 }, viewport, { desiredWidth: 560, desiredHeight: 500 })
+  assert.equal(rightEdge.left, 1440 - 560 - 12)
+  // left margin clamp
+  const leftEdge = computePopoverPosition({ ...trigger, left: -50, right: 60 }, viewport, { desiredWidth: 560, desiredHeight: 500 })
+  assert.equal(leftEdge.left, 12)
+  // narrow viewport clamps width
+  const narrow = computePopoverPosition({ top: 600, bottom: 628, left: 30, right: 200, width: 170, height: 28 }, { width: 360, height: 740 }, { desiredWidth: 620, desiredHeight: 560 })
+  assert.equal(narrow.width, 360 - 24)
+  assert.ok(narrow.left >= 12 && narrow.left + narrow.width <= 360 - 12)
+  // little room above but more below -> flips below
+  const low = computePopoverPosition({ top: 120, bottom: 148, left: 400, right: 600, width: 200, height: 28 }, viewport, { desiredWidth: 560, desiredHeight: 500 })
+  assert.equal(low.placement, 'below')
+  assert.equal(low.top, 148 + 8)
+})
+
+test('providerDotColor is deterministic and non-empty for any provider id', () => {
+  const c1 = providerDotColor('alpha-cloud')
+  assert.equal(c1, providerDotColor('alpha-cloud'))
+  assert.match(c1, /^#[0-9a-f]{6}$/i)
+  assert.match(providerDotColor(''), /^#[0-9a-f]{6}$/i)
 })

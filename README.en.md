@@ -1,7 +1,7 @@
 <div align="center">
   <img src="icon.svg" width="96" height="96" alt="Model Favor icon" />
   <h1>@aiwayds/dsh-model-favor</h1>
-  <p>A two-pane model picker for DeepSeek Harness (Web / Desktop): providers on the left, models and favorites on the right, and a prominent Think Level control at the bottom.</p>
+  <p>A model picker for DeepSeek Harness (Web / Desktop): popovers anchored directly above the model button, a separate Favor Models page sorted by usage, and auto-save for every change.</p>
   <p>
     <a href="https://github.com/fan56/dsh-model-favor/actions/workflows/ci.yml"><img src="https://github.com/fan56/dsh-model-favor/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <a href="https://www.npmjs.com/package/@aiwayds/dsh-model-favor"><img src="https://img.shields.io/npm/v/@aiwayds/dsh-model-favor" alt="npm" /></a>
@@ -13,12 +13,13 @@ If this plugin helps you, please [give the repository a Star](https://github.com
 
 ## Highlights
 
-- **Two-pane model picker**: Favorites and providers on the left, models on the right. The composer model button and the `/model` command open the same picker.
-- **Prominent Think Level**: a large highlighted Tag and effort chips stay at the bottom of the right pane. The chosen effort is mirrored as `Model · Level` (e.g. `DeepSeek V4 · High`) in the composer trigger, the selected model row and the panel title.
-- **Favorites**: click ☆ on a model row or right-click the row to favorite / unfavorite. A collapsible "Favorited models" section sits at the top and a Favorites page on the left. Favorites persist in `localStorage` across reloads and restarts.
-- **Remembered effort per model**: the chosen effort is remembered for each model and restored when you pick it again; "Default" follows the provider default.
-- **Search and edge cases**: search by model name or id, with an explicit empty state on no match. Corrupt local data is sanitized; unavailable favorites (removed models) are marked and cannot be selected by accident.
-- **Dark theme and narrow screens**: follows the host dark theme, keeps the layout inside 520px / 360px viewports, and keeps Think Level visible.
+- **Popovers above the model button**: both the model picker and the Favor Models popover compute `position: fixed` coordinates from the model trigger's rect and open directly above it (flipping only when there is not enough room), instead of drifting to the right.
+- **Auto-save, no Save/Done button**: selecting a model, changing Think Level, favoriting or unfavoriting all apply immediately and persist to `localStorage`; a green "Auto-saved" pill flashes in the header.
+- **Keycap F entry**: a Keycap-F (block F key) icon button sits between the model selector button and the voice-input microphone; it opens a separate Favor Models page, independent of the model picker.
+- **Separate Favor Models page**: each row shows its rank, model name and id, a Provider pill with the full name, a Think Level pill and a usage bar with the use count; rows are sorted by usage frequency (count, then last-used time). Click the `THINK` pill to open an effort menu: changes save immediately and keep the Favor page open. Clicking a row body switches to that model and closes the popover; the next open re-sorts by the latest usage.
+- **Search and favorite management**: the Favor page searches by model name or Provider; "+ Add favorite model" searches the full catalog and toggles favorites with the star, saved immediately; empty and unavailable favorites have explicit states.
+- **Prominent Think Level**: the model picker keeps a highlighted Tag and effort chips at the bottom; the chosen effort is mirrored as `Model · Level` (e.g. `DeepSeek V4 · High`) in the composer trigger, the selected model row and the panel title, and remembered per model.
+- **Dark theme and narrow screens**: follows the host dark theme; both popovers stay inside 520px / 360px viewports and keep Think Level visible.
 
 ## Demo
 
@@ -58,11 +59,15 @@ Restart the app after installing. The `desktop` profile is managed exclusively b
 
 | Action | Result |
 |---|---|
-| Click the composer model button or type `/model` | Opens the two-pane picker (popover / centered modal) |
-| Click a provider or Favorites on the left | Switches the right pane to that provider's models or the favorites page |
-| Click ☆ on a row or right-click the row | Favorites / unfavorites without selecting the model |
-| Click a bottom Think Level chip | Switches the current model's effort immediately; the Tag follows |
-| Done / × / `Esc` / click outside | Closes the picker (selection already took effect) |
+| Click the composer model button or type `/model` | Opens the model picker (popover directly above the model button / centered modal) |
+| Click a provider or All on the left | Switches the right pane to that provider's models |
+| Click ☆ on a row or right-click the row | Favorites / unfavorites and saves immediately without selecting the model |
+| Click a bottom Think Level chip | Switches the current model's effort immediately, auto-saves and updates the Tag |
+| Click the Keycap-F button between the model button and microphone | Opens the separate Favor Models popover (also directly above the model button) |
+| Click a row's `THINK` pill in Favor Models | Opens the effort menu; choosing an effort saves and applies immediately, keeping the Favor page open |
+| Click a row's model body in Favor Models | Switches to that model with the row's effort and closes the popover; the next open re-sorts by latest usage |
+| Click "+ Add favorite model" in Favor Models | Opens the full-catalog view; the star adds / removes favorites and saves immediately; "← Back to favorites" returns to the usage-sorted list |
+| × / `Esc` / click outside | Closes the popover (selection and favorites already took effect) |
 
 ## Build from source
 
@@ -85,8 +90,8 @@ Requires Node `^24.22.3 || >=26.13.1`; verified on DSH `0.4.0-rc.1`.
 
 ## Known limits
 
-- **Shadows the official model seat**: the plugin replaces the `conversation.input.model` slot at a lower priority, so other plugins that inject into the official child slots do not render while this plugin is enabled.
+- **Shadows the official model seat**: the plugin replaces the `conversation.input.model` slot at a lower priority, so other plugins that inject into the official child slots do not render while this plugin is enabled; the Favor button lives inside this plugin's own entry (right of the model button) and does not occupy the host's voice-input `conversation.input.activity` slot.
 - **`/model` override**: relies on the host 0.4.x `commandUi.contributions` Map; disabling or uninstalling the plugin restores the original `/model`.
-- **Local data is per origin**: favorites and remembered efforts live in browser `localStorage`; Web and Desktop origins are separate, and favorites sync across tabs in the same browsing context group.
+- **Local data is per origin**: favorites, remembered efforts and usage counts live in browser `localStorage` (`dsh.model-favor:favorites:v1`, `dsh.model-favor:model-efforts:v1`, `dsh.model-favor:usage:v1`); Web and Desktop origins are separate, and tabs in the same browsing context group sync.
 - **Unselectable addresses**: matching the host, one-shot (non-continuable) subagent addresses cannot select a model.
 - **License**: Apache-2.0-NC, see [LICENSE](https://github.com/fan56/dsh-model-favor/blob/main/LICENSE).
