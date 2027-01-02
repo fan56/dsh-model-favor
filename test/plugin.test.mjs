@@ -279,3 +279,38 @@ test('seat inject face computes availability from subagent address', async () =>
   const result = await unavailable.select({ provider: 'oc-go', model: 'm1' })
   assert.equal(result, undefined)
 })
+
+test('bundle uses fixed-coordinate popovers without Done/Save buttons and exposes usageStore', async () => {
+  const source = await readFile(clientPath, 'utf8')
+  assert.equal(source.includes('position-anchor'), false)
+  assert.equal(source.includes('position-area'), false)
+  assert.equal(source.includes('position-try-fallbacks'), false)
+  assert.equal(source.includes('mf-btn-done'), false)
+  assert.equal(source.includes('action.done'), false)
+  assert.ok(source.includes('data-mf-favor-btn'))
+  assert.ok(source.includes('data-mf-favor-page'))
+  assert.ok(source.includes('data-mf-favor-popover'))
+  assert.ok(source.includes('computePopoverPosition'))
+  assert.ok(source.includes('KeycapFIcon'))
+  assert.ok(source.includes('data-mf-keycap'))
+
+  const plugin = await loadClientPlugin()
+  const harness = makeHarness()
+  plugin.apply(harness.ctx)
+  const dicts = harness.localeRegistrations[0].dicts
+  assert.deepEqual(Object.keys(dicts.zh).sort(), Object.keys(dicts.en).sort())
+  for (const value of Object.values(dicts.zh)) {
+    assert.equal(String(value).includes('完成'), false, `zh dictionary must not contain 完成: ${value}`)
+  }
+  assert.equal(dicts.zh['favor.autoSaved'], '已自动保存')
+  assert.equal(dicts.zh['favor.title'], 'Favor Models')
+  assert.equal(dicts.en['favor.title'], 'Favor Models')
+  assert.equal(dicts.zh['hint.bar'], '点击立即生效并自动保存 · Esc 关闭')
+
+  const usageStore = harness.ctx.__modelFavorTest.usageStore
+  assert.equal(typeof usageStore.record, 'function')
+  assert.equal(typeof usageStore.getSnapshot, 'function')
+  assert.equal(Object.keys(usageStore.getSnapshot()).length, 0)
+  const seat = harness.slotRegistrations.find(entry => entry.options.name === 'conversation.input.model')
+  assert.equal(seat.options.children, undefined)
+})

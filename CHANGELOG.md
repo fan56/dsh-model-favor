@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 - 2027-01-02
+
+交互与 UI 重设计（经 HTML 原型审核确认）。
+
+- **弹层位置**：模型选择弹层不再使用 CSS anchor positioning 偏移到右侧，改为按模型按钮 `getBoundingClientRect()` 计算 `position: fixed` 坐标，紧贴出现在模型按钮正上方（空间不足时才翻转）。
+- **自动保存**：移除「完成」按钮；点击模型、切换 Think Level、收藏 / 取消收藏、修改档位全部即时生效并写入 `localStorage`，头部显示绿色「已自动保存」反馈。
+- **Favor 入口**：在模型选择按钮与语音输入麦克风之间新增一个 Keycap F（F 方块按键）图标按钮；图标放在本插件自己的 `conversation.input.model` entry 内，不占用宿主的语音输入 slot。
+- **独立 Favor Models 页**：点击 Favor 图标打开与「选择模型」完全分开的 Favor Models 弹层，同样锚定在模型按钮正上方；每行直观展示排名、模型名与 ID、Provider 全名胶囊、Think Level 胶囊（点开档位菜单即改即存、不关弹层）与使用次数热度，按使用频率排序；点行主体切换模型后自动关闭弹层，下次打开按最新频率重排。
+- **搜索与添加**：Favor 页支持按模型名 / Provider 搜索；「+ 添加收藏模型」进入全部模型视图，点星标即可添加 / 取消收藏并立即持久化；空收藏与不可用收藏均有明确提示。
+- **使用次数持久化**：新增 `dsh.model-favor:usage:v1`（`{ "[\"provider\",\"model\"]": { count, lastUsedAt } }`），同时新增纯函数 `selectionForModel` / `selectionEffortFor` / `providerDotColor` 与相应测试。
+
 ## 0.1.0 - 2026-12-31
 
 首个正式版本。

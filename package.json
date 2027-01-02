@@ -1,7 +1,7 @@
 {
   "name": "@aiwayds/dsh-model-favor",
-  "version": "0.1.0",
-  "description": "Two-pane model picker with prominent Think Level and persistent favorites for dsh.",
+  "version": "0.2.0",
+  "description": "Model picker anchored above the composer trigger, separate Keycap-F Favor Models popover sorted by usage, and auto-save for every change.",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
