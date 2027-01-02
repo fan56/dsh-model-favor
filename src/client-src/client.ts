@@ -7,7 +7,8 @@
  *  - an adjacent Keycap-F Favor button (between the model trigger and the
  *    host's voice-input activity button) opening a separate Favor Models
  *    popover, sorted by usage frequency;
- *  - auto-save for every change (no Done/Save button).
+ *  - auto-save for every change; the model picker stays open on model click
+ *    until the user clicks Done (完成), ×, Esc, or outside.
  *
  * Built as a classic `__ModuleLoader__.load` registration; only `react` and
  * `react-dom` are required from the host, `../core` is inlined by the build.
@@ -75,8 +76,9 @@ const zh: Record<string, string> = {
   'effort.providerDefault': 'Default',
   'effort.unavailable': '当前不可用',
   'action.close': '关闭',
+  'action.done': '完成',
   'action.retry': '重试',
-  'hint.bar': '点击立即生效并自动保存 · Esc 关闭',
+  'hint.bar': '点击立即生效并自动保存 · 点完成或 Esc 关闭',
   'hint.favorite': '点击星标收藏 / 取消收藏',
   'error.action': '模型操作失败：{message}',
   'error.sessionInUse': '当前会话已被占用，请退出其他正在运行的 DSH 后重试',
@@ -131,8 +133,9 @@ const en: Record<string, string> = {
   'effort.providerDefault': 'Default',
   'effort.unavailable': 'Currently unavailable',
   'action.close': 'Close',
+  'action.done': 'Done',
   'action.retry': 'Retry',
-  'hint.bar': 'Click to apply immediately and auto-save · Esc to close',
+  'hint.bar': 'Click to apply immediately and auto-save · Done or Esc to close',
   'hint.favorite': 'Click the star to favorite / unfavorite',
   'error.action': 'Model operation failed: {message}',
   'error.sessionInUse': 'This session is in use by another running DSH instance; quit it and retry',
@@ -522,7 +525,14 @@ body[data-ds-dark-theme] .mf-modal-card {
 .mf-autosave-flash { animation: mf-save-flash .85s ease; }
 .mf-btn-close { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 7px; background: transparent; color: var(--mf-muted); font-size: 18px; line-height: 1; cursor: pointer; }
 .mf-btn-close:hover { background: var(--mf-hover); color: var(--mf-fg); }
-.mf-btn-close:focus-visible, .mf-btn:focus-visible { outline: 2px solid var(--mf-accent); outline-offset: 1px; }
+.mf-btn-done {
+  height: 26px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 12px; border: 1px solid var(--mf-accent); border-radius: 7px;
+  background: var(--mf-bg); color: var(--mf-accent); font-size: 12px; font-weight: 600;
+  line-height: 1; cursor: pointer; font-family: inherit; white-space: nowrap;
+}
+.mf-btn-done:hover { background: var(--mf-accent-soft); }
+.mf-btn-close:focus-visible, .mf-btn:focus-visible, .mf-btn-done:focus-visible { outline: 2px solid var(--mf-accent); outline-offset: 1px; }
 
 .mf-search-row { position: relative; display: flex; align-items: center; flex: 0 0 auto; }
 .mf-search { width: 100%; height: 30px; padding: 5px 30px 5px 10px; border: 1px solid var(--mf-border-soft); border-radius: 8px; background: var(--mf-bg-soft); color: var(--mf-fg); font-size: 12px; outline: none; }
@@ -918,9 +928,8 @@ function PickerPanel(props: any) {
     submitSelection(selection, () => {
       usageStore.record({ provider: group.id, model: model.id })
       showToast(t('toast.switched', { name: formatModelWithEffort(model.name, label) }))
-      onRequestClose()
     })
-  }, [lockedNow, remembered, submitSelection, onRequestClose, t, showToast])
+  }, [lockedNow, remembered, submitSelection, t, showToast])
 
   const chooseEffort = useCallback((choice: any) => {
     if (lockedNow || current === null || current === undefined) return
@@ -1094,6 +1103,14 @@ function PickerPanel(props: any) {
             className: 'mf-autosave' + (saveSeq > 0 ? ' mf-autosave-flash' : ''),
             'data-mf-autosave': '',
           }, t('favor.autoSaved')),
+          h('button', {
+            type: 'button',
+            className: 'mf-btn-done',
+            'data-mf-done': '',
+            'aria-label': t('action.done'),
+            title: t('action.done'),
+            onClick: onRequestClose,
+          }, t('action.done')),
           h('button', {
             type: 'button',
             className: 'mf-btn-close',

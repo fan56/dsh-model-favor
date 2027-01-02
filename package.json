@@ -1,6 +1,6 @@
 {
   "name": "@aiwayds/dsh-model-favor",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "Model picker anchored above the composer trigger, separate Keycap-F Favor Models popover sorted by usage, and auto-save for every change.",
   "type": "module",
   "main": "./lib/index.js",
