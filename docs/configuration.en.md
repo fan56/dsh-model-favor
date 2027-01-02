@@ -65,7 +65,7 @@ A JSON object keyed by `JSON.stringify([provider, model])`, with `{ count, lastU
 
 ## Other behavior
 
-- **Popover position and auto-save**: both the model picker and the Favor Models popover compute `position: fixed` coordinates from the model button's `getBoundingClientRect()`, with the bottom edge 8px above the trigger top (flipping below only when there is not enough room above). There is no Done/Save button; every change writes to `localStorage` immediately and flashes "Auto-saved" in the header.
+- **Popover position and auto-save**: both the model picker and the Favor Models popover compute `position: fixed` coordinates from the model button's `getBoundingClientRect()`, with the bottom edge 8px above the trigger top (flipping below only when there is not enough room above). Every change writes to `localStorage` immediately and flashes "Auto-saved" in the header. In the model picker (both the composer popover and the `/model` modal), clicking a model row does not close the window—you can keep picking models or changing Think Level, and only "Done" in the top-right header, ×, Esc, or clicking outside closes it. The Favor Models popover still closes automatically after switching via a row body and re-sorts on the next open.
 - **Favor entry**: the Keycap-F button sits inside this plugin's `conversation.input.model` entry, 4px right of the model trigger, so it lands between the model button and the host's voice-input button (`conversation.input.activity`) without occupying the voice slot.
 - **Changing Think Level in Favor Models**: the row's `THINK` pill opens the effort menu (using `effortChoicesFor`'s `off` hiding rules). Choosing an effort updates that model's remembered effort and, when the row is the current session model, also submits the switch; the Favor popover stays open.
 - **Provider order**: `deepseek-account` first, then `deepseek-official`, then catalog order; the account provider's display name uses the localized account label.
@@ -86,7 +86,7 @@ A JSON object keyed by `JSON.stringify([provider, model])`, with `{ count, lastU
 ```bash
 npm ci
 npm run check      # tsc --noEmit for both host and client tsconfigs
-npm test           # build + 30 unit/contract tests
+npm test           # build + 33 unit/component/contract tests
 npm run build      # tsc + bundle lib/client.js
 npm run smoke      # isolated DSH_HOME: pack tarball, dsh plugin add, --dump-config, boot dsh web and fetch the page
 ```

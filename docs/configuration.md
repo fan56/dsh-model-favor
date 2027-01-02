@@ -65,7 +65,7 @@
 
 ## 其他行为
 
-- **弹层位置与自动保存**：模型选择弹层与 Favor Models 弹层都按模型按钮的 `getBoundingClientRect()` 计算 `position: fixed` 坐标，底边紧贴按钮顶边上方 8px（上方空间不足时翻转到下方）；界面没有「完成 / 保存」按钮，所有变更即时写入 `localStorage` 并在头部显示「已自动保存」。
+- **弹层位置与自动保存**：模型选择弹层与 Favor Models 弹层都按模型按钮的 `getBoundingClientRect()` 计算 `position: fixed` 坐标，底边紧贴按钮顶边上方 8px（上方空间不足时翻转到下方）；所有变更即时写入 `localStorage` 并在头部显示「已自动保存」。在「选择模型」窗口（模型弹层与 `/model` 模态）点击模型行不会关闭窗口，可继续挑选模型或修改底部 Think Level；点击右上角「完成」、`×`、`Esc` 或点击外部才退出窗口。Favor Models 弹层仍保持点行主体切换后自动关闭、下次打开按最新频率重排。
 - **Favor 入口**：Keycap F 图标按钮位于本插件的 `conversation.input.model` entry 内、模型触发按钮右侧 4px，因此落在模型按钮与宿主语音输入按钮（`conversation.input.activity`）之间，不占用语音输入 slot。
 - **Favor Models 修改档位**：行内 `THINK` 胶囊展开档位菜单（使用 `effortChoicesFor` 的 `off` 隐藏规则）；选择档位只更新该模型的档位记忆，若该行是当前会话模型则同时提交切换，Favor 弹层保持打开。
 - **provider 排序**：`deepseek-account` 在前，其次 `deepseek-official`，再按目录顺序；账号 provider 的显示名使用本地化账号标签。
@@ -86,7 +86,7 @@
 ```bash
 npm ci
 npm run check      # tsc --noEmit（宿主与客户端两个 tsconfig）
-npm test           # 构建 + 30 个单元/契约测试
+npm test           # 构建 + 33 个单元/组件/契约测试
 npm run build      # tsc + 打包 lib/client.js
 npm run smoke      # 隔离 DSH_HOME：打 tarball、dsh plugin add、--dump-config、启动 dsh web 并请求首页
 ```

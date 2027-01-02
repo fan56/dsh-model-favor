@@ -14,7 +14,7 @@ If this plugin helps you, please [give the repository a Star](https://github.com
 ## Highlights
 
 - **Popovers above the model button**: both the model picker and the Favor Models popover compute `position: fixed` coordinates from the model trigger's rect and open directly above it (flipping only when there is not enough room), instead of drifting to the right.
-- **Auto-save, no Save/Done button**: selecting a model, changing Think Level, favoriting or unfavoriting all apply immediately and persist to `localStorage`; a green "Auto-saved" pill flashes in the header.
+- **Auto-save with a Done button**: selecting a model, changing Think Level, favoriting or unfavoriting all apply immediately and persist to `localStorage`; a green "Auto-saved" pill flashes in the header. Clicking a model keeps the model picker open so you can compare or switch again, and the top-right "Done" button exits the window.
 - **Keycap F entry**: a Keycap-F (block F key) icon button sits between the model selector button and the voice-input microphone; it opens a separate Favor Models page, independent of the model picker.
 - **Separate Favor Models page**: each row shows its rank, model name and id, a Provider pill with the full name, a Think Level pill and a usage bar with the use count; rows are sorted by usage frequency (count, then last-used time). Click the `THINK` pill to open an effort menu: changes save immediately and keep the Favor page open. Clicking a row body switches to that model and closes the popover; the next open re-sorts by the latest usage.
 - **Search and favorite management**: the Favor page searches by model name or Provider; "+ Add favorite model" searches the full catalog and toggles favorites with the star, saved immediately; empty and unavailable favorites have explicit states.
@@ -61,13 +61,14 @@ Restart the app after installing. The `desktop` profile is managed exclusively b
 |---|---|
 | Click the composer model button or type `/model` | Opens the model picker (popover directly above the model button / centered modal) |
 | Click a provider or All on the left | Switches the right pane to that provider's models |
+| Click a model row body | Switches to that model and auto-saves immediately (check mark, bottom effort and trigger update in sync), keeping the window open |
 | Click ☆ on a row or right-click the row | Favorites / unfavorites and saves immediately without selecting the model |
-| Click a bottom Think Level chip | Switches the current model's effort immediately, auto-saves and updates the Tag |
+| Click a bottom Think Level chip | Switches the current model's effort immediately, auto-saves and updates the Tag, keeping the window open |
 | Click the Keycap-F button between the model button and microphone | Opens the separate Favor Models popover (also directly above the model button) |
 | Click a row's `THINK` pill in Favor Models | Opens the effort menu; choosing an effort saves and applies immediately, keeping the Favor page open |
 | Click a row's model body in Favor Models | Switches to that model with the row's effort and closes the popover; the next open re-sorts by latest usage |
 | Click "+ Add favorite model" in Favor Models | Opens the full-catalog view; the star adds / removes favorites and saves immediately; "← Back to favorites" returns to the usage-sorted list |
-| × / `Esc` / click outside | Closes the popover (selection and favorites already took effect) |
+| Click "Done" / × / `Esc` / click outside | Closes the model picker window (every change was already saved immediately) |
 
 ## Build from source
 
